@@ -1,0 +1,407 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Prototyp: Toleranzmodell — Toleranz-Simulator</title>
+<style>
+  :root { --akzent: #33518e; --warn: #b3261e; }
+  * { box-sizing: border-box; }
+  body { font-family: system-ui, -apple-system, "Segoe UI", sans-serif; max-width: 940px;
+         margin: 0 auto; padding: 24px 20px 60px; color: #222; line-height: 1.45; }
+  h1 { font-size: 22px; margin: 0 0 6px; }
+  .unterzeile { color: #555; margin: 0 0 18px; }
+  .prototyp { display: inline-block; background: #fff3cd; border: 1px solid #d4b106;
+              padding: 1px 10px; border-radius: 12px; font-size: 12px; margin-bottom: 12px; }
+  .frage { background: #f4f6fa; border-left: 4px solid var(--akzent); padding: 10px 14px;
+           border-radius: 0 8px 8px 0; font-size: 14px; margin-bottom: 18px; }
+  section { border: 1px solid #ddd; border-radius: 10px; padding: 14px 18px; margin-bottom: 16px; }
+  h2 { font-size: 13px; text-transform: uppercase; letter-spacing: 0.06em; color: #555; margin: 0 0 10px; }
+  .feld { margin: 3px 0; font-size: 14px; }
+  .feld b { display: inline-block; min-width: 21em; font-weight: 600; color: #444; }
+  .warnungen { margin-top: 8px; }
+  .warnung { display: inline-block; background: #fdecea; color: var(--warn); border: 1px solid var(--warn);
+             padding: 3px 12px; border-radius: 14px; font-weight: 600; font-size: 13px; margin: 2px 6px 2px 0; }
+  .keine-warnung { color: #2a6f2a; font-size: 13px; }
+  button { font: inherit; border: 1px solid #999; background: #fff; border-radius: 7px;
+           padding: 7px 13px; margin: 0 8px 8px 0; cursor: pointer; }
+  button:hover { border-color: var(--akzent); color: var(--akzent); }
+  button:disabled { opacity: 0.45; cursor: default; }
+  button.fertig { border-color: #bbb; color: #888; background: #f7f7f7; }
+  .meldung { min-height: 1.5em; font-size: 14px; color: var(--akzent); margin-bottom: 6px; }
+  canvas { width: 100%; height: 300px; display: block; }
+  .legende { font-size: 12px; color: #555; margin-top: 6px; }
+  .legende span { margin-right: 18px; white-space: nowrap; }
+  .tabs button { border-radius: 18px; }
+  .tabs button.aktiv { background: var(--akzent); color: #fff; border-color: var(--akzent); }
+  .beschreibung { font-size: 14px; margin-bottom: 10px; }
+  .schritte button { display: block; width: 100%; text-align: left; margin-bottom: 6px; }
+</style>
+</head>
+<body>
+
+<span class="prototyp">PROTOTYP — wegwerfbar, kein Produktionscode</span>
+<h1>Toleranzmodell für den Toleranz-Simulator</h1>
+<p class="unterzeile">Kokain · Amphetamin · LSD — alles in relativen Mengen (Vielfache der gewohnten Dosis), keine mg.</p>
+
+<div class="frage">
+  <b>Frage dieses Prototyps:</b> Erzeugt das <b>Zwei-Komponenten-Modell</b> — akute Toleranz (Stunden-Kinetik,
+  innerhalb einer Session) plus chronische Toleranz (Tage–Wochen), Cross-Toleranz nur innerhalb der
+  Stimulanzien, getrennte Verläufe je Substanzklasse — Kurven und Warnfaktoren, die pharmakologisch plausibel wirken?
+  Erwartung: LSD-Toleranz-Halbwertszeit ≈ 2–3 Tage mit Erholung nach 1–2 Wochen; zweite Kokain-Einnahme in
+  derselben Session deutlich schwächer; nach Wochen regelmäßigen Konsums Eskalations-Warnung; nach Konsumpause
+  Risikowarnung, weil die gewohnte Dosis stärker wirkt. Parameterwerte sind Demo-Werte (Feintuning mit Literatur folgt im Design).
+</div>
+
+<section id="zustand"><h2>Aktueller Zustand</h2><div id="zustandPanel"></div></section>
+<section><h2>Kurve</h2><canvas id="chart" width="880" height="300"></canvas>
+  <div class="legende" id="legende"></div></section>
+<section><h2>Letzte Aktion</h2><div class="meldung" id="meldung"></div></section>
+
+<section>
+  <h2>Freies Ausprobieren</h2>
+  <button onclick="uiEinnahme('kokain')">Kokain 1,0</button>
+  <button onclick="uiEinnahme('amphetamin')">Amphetamin 1,0</button>
+  <button onclick="uiEinnahme('lsd')">LSD 1,0</button>
+  <button onclick="uiVergehen(1)">+1 Stunde</button>
+  <button onclick="uiVergehen(24)">+1 Tag</button>
+  <button onclick="uiVergehen(168)">+1 Woche</button>
+  <button onclick="uiNeustart()">Neustart</button>
+</section>
+
+<section>
+  <h2>Geführte Szenarien</h2>
+  <div class="tabs" id="tabs"></div>
+  <div class="beschreibung" id="szenarioBeschreibung" style="margin-top:12px"></div>
+  <div class="schritte" id="szenarioSchritte"></div>
+</section>
+
+<script>
+// ===== PURE MODULE: Toleranzmodell (prototypisch, ohne DOM — hebbbar) =====
+const ToleranzModell = (() => {
+  const PROFIL = {
+    kokain: {
+      klasse: 'stimulanz',
+      wirkungHW: 0.75,
+      akut: { hw: 1.5, aufbau: 2.0, gewicht: 0.4 },
+      chronisch: { hw: 120, aufbau: 0.2, gewicht: 0.5 },
+      cross: { amphetamin: 0.3 }
+    },
+    amphetamin: {
+      klasse: 'stimulanz',
+      wirkungHW: 5,
+      akut: { hw: 8, aufbau: 1.2, gewicht: 0.35 },
+      chronisch: { hw: 168, aufbau: 0.15, gewicht: 0.5 },
+      cross: { kokain: 0.3 }
+    },
+    lsd: {
+      klasse: 'psychedelikum',
+      wirkungHW: 6,
+      akut: { hw: 10, aufbau: 0.8, gewicht: 0.15 },
+      chronisch: { hw: 60, aufbau: 0.7, gewicht: 0.8 }, // Halbwertszeit ≈ 2,5 Tage
+      cross: {}
+    }
+  };
+
+  const SCHRITT = 0.25; // Simulationsauflösung: 15 Minuten
+
+  function neuerVerlauf() {
+    const pool = {}, wirkung = {};
+    for (const s of Object.keys(PROFIL)) { pool[s] = { akut: 0, chronisch: 0 }; wirkung[s] = 0; }
+    return {
+      zeit: 0, klasse: null, pool, wirkung, einnahmen: [],
+      kurve: [], referenz: 1 // Toleranzfaktor bei der letzten Einnahme
+    };
+  }
+
+  function toleranzfaktor(v, substanz) {
+    const p = PROFIL[substanz];
+    let akut = 0, chronisch = 0;
+    for (const [name, pool] of Object.entries(v.pool)) {
+      const f = name === substanz ? 1 : (p.cross[name] || 0);
+      akut += f * pool.akut;
+      chronisch += f * pool.chronisch;
+    }
+    return (1 + p.akut.gewicht * akut) * (1 + p.chronisch.gewicht * chronisch);
+  }
+
+  function chronischerToleranzfaktor(v, substanz) {
+    const p = PROFIL[substanz];
+    let chronisch = 0;
+    for (const [name, pool] of Object.entries(v.pool)) {
+      const f = name === substanz ? 1 : (p.cross[name] || 0);
+      chronisch += f * pool.chronisch;
+    }
+    return 1 + p.chronisch.gewicht * chronisch; // Eskalations-Maß ohne akute Session-Spitzen
+  }
+
+  function wirkspiegel(v) {
+    let summe = 0;
+    for (const w of Object.values(v.wirkung)) summe += w;
+    return summe;
+  }
+
+  function punkt(v) {
+    const tf = {};
+    for (const s of Object.keys(PROFIL)) tf[s] = toleranzfaktor(v, s);
+    v.kurve.push({ t: v.zeit, wirkung: wirkspiegel(v), tf });
+  }
+
+  function einnahme(v, substanz, menge) {
+    const p = PROFIL[substanz];
+    if (v.klasse && p.klasse !== v.klasse)
+      return { ok: false, grund: 'Getrennte Verläufe: ' + substanz + ' (' + p.klasse + ') passt nicht zu diesem Verlauf (' + v.klasse + ').' };
+    v.klasse = v.klasse || p.klasse;
+    const tf = toleranzfaktor(v, substanz); // Empfindlichkeit VOR dieser Dosis
+    v.wirkung[substanz] += menge / tf;
+    v.pool[substanz].akut += menge * p.akut.aufbau;
+    v.pool[substanz].chronisch += menge * p.chronisch.aufbau;
+    v.einnahmen.push({ t: v.zeit, substanz, menge });
+    v.referenz = tf;
+    punkt(v);
+    return { ok: true, toleranzfaktor: tf };
+  }
+
+  function vergehen(v, stunden) {
+    const n = Math.round(stunden / SCHRITT);
+    for (let i = 0; i < n; i++) {
+      v.zeit += SCHRITT;
+      for (const s of Object.keys(v.pool)) {
+        const p = PROFIL[s];
+        v.pool[s].akut *= Math.pow(2, -SCHRITT / p.akut.hw);
+        v.pool[s].chronisch *= Math.pow(2, -SCHRITT / p.chronisch.hw);
+        v.wirkung[s] *= Math.pow(2, -SCHRITT / p.wirkungHW);
+      }
+      punkt(v);
+    }
+  }
+
+  function warnfaktor(v, substanz) {
+    return v.referenz / toleranzfaktor(v, substanz); // > 1: gewohnte Dosis wirkt stärker als gewohnt
+  }
+
+  return { PROFIL, neuerVerlauf, einnahme, vergehen, toleranzfaktor, chronischerToleranzfaktor, warnfaktor, wirkspiegel };
+})();
+
+// ===== AB HIER: wegwerfbare Seiten-Hülle (nur Anzeige und Buttons) =====
+const TM = ToleranzModell;
+const NAMEN = { kokain: 'Kokain', amphetamin: 'Amphetamin', lsd: 'LSD' };
+const de = (x, n = 2) => x.toFixed(n).replace('.', ',');
+let v = TM.neuerVerlauf();
+
+function zeitText(t) {
+  return t < 48 ? de(t, 1) + ' h' : Math.floor(t / 24) + ' d ' + Math.floor(t % 24) + ' h';
+}
+
+function genommeneSubstanzen() {
+  return Object.keys(TM.PROFIL).filter(s => v.einnahmen.some(e => e.substanz === s));
+}
+
+function letzteSubstanz() {
+  return v.einnahmen.length ? v.einnahmen[v.einnahmen.length - 1].substanz : null;
+}
+
+function uiEinnahme(s) {
+  const res = TM.einnahme(v, s, 1);
+  meldung(res.ok
+    ? 'Einnahme: ' + NAMEN[s] + ' 1,0 — Wirkung ' + de(1 / res.toleranzfaktor) + '× wie zu Beginn.'
+    : 'Abgelehnt: ' + res.grund);
+  render();
+}
+
+function uiVergehen(h) {
+  TM.vergehen(v, h);
+  meldung('Zeit vergeht: +' + zeitText(h) + '.');
+  render();
+}
+
+function uiNeustart() {
+  v = TM.neuerVerlauf();
+  meldung('Neustart: Verlauf geleert.');
+  render();
+}
+
+function meldung(text) { document.getElementById('meldung').textContent = text; }
+
+function render() {
+  const p = document.getElementById('zustandPanel');
+  const letzte = letzteSubstanz();
+  const zeilen = [];
+  zeilen.push('<div class="feld"><b>Zeit seit Simulationsbeginn:</b> ' + zeitText(v.zeit) + '</div>');
+  zeilen.push('<div class="feld"><b>Substanzklasse des Verlaufs:</b> ' +
+    (v.klasse ? v.klasse + ' (' + genommeneSubstanzen().map(s => NAMEN[s]).join(', ') + ')' : '— (noch keine Einnahme)') + '</div>');
+  zeilen.push('<div class="feld"><b>Wirkspiegel (relativ):</b> ' + de(TM.wirkspiegel(v)) + '</div>');
+  for (const s of genommeneSubstanzen()) {
+    zeilen.push('<div class="feld"><b>' + NAMEN[s] + ' — akute / chronische Toleranz:</b> ' +
+      de(v.pool[s].akut) + ' / ' + de(v.pool[s].chronisch) +
+      ' · Toleranzfaktor jetzt: ' + de(TM.toleranzfaktor(v, s)) + '×</div>');
+  }
+  if (letzte) {
+    zeilen.push('<div class="feld"><b>Äquivalente Dosis jetzt (für Wirkung wie zu Beginn):</b> ' +
+      de(TM.toleranzfaktor(v, letzte)) + '× gewohnte Dosis (' + NAMEN[letzte] + ')</div>');
+    zeilen.push('<div class="feld"><b>Chronischer Toleranzfaktor (Eskalations-Maß):</b> ' +
+      de(TM.chronischerToleranzfaktor(v, letzte)) + '× (' + NAMEN[letzte] + ')</div>');
+    zeilen.push('<div class="feld"><b>Warnfaktor seit letzter Einnahme:</b> ' +
+      de(TM.warnfaktor(v, letzte)) + '× — die gewohnte Dosis wirkt heute um diesen Faktor stärker als im gewohnten Zustand</div>');
+  }
+  // Warnungen
+  const warnungen = [];
+  for (const s of genommeneSubstanzen()) {
+    if (TM.chronischerToleranzfaktor(v, s) >= 1.5)
+      warnungen.push('Dosis-Eskalation (' + NAMEN[s] + '): für die gewohnte Wirkung brauchst du inzwischen ≥ 1,5×');
+    if (TM.warnfaktor(v, s) >= 1.25)
+      warnungen.push('Risiko nach Pause (' + NAMEN[s] + '): die gewohnte Dosis wirkt ≥ 1,25× stärker als gewohnt');
+  }
+  zeilen.push('<div class="warnungen">' + (warnungen.length
+    ? warnungen.map(w => '<span class="warnung">⚠ ' + w + '</span>').join('')
+    : '<span class="keine-warnung">Keine Risikowarnung aktiv</span>') + '</div>');
+  p.innerHTML = zeilen.join('');
+  zeichneKurve();
+}
+
+function zeichneKurve() {
+  const c = document.getElementById('chart'), ctx = c.getContext('2d');
+  const W = c.width, H = c.height;
+  ctx.clearRect(0, 0, W, H);
+  const kurve = v.kurve;
+  if (!kurve.length) { ctx.fillStyle = '#888'; ctx.fillText('Noch keine Daten — nimm eine Einnahme oder lass Zeit vergehen.', 20, 40); return; }
+  const tMax = Math.max(kurve[kurve.length - 1].t, 1);
+  let yMax = 0;
+  for (const p of kurve) {
+    yMax = Math.max(yMax, p.wirkung);
+    for (const s of genommeneSubstanzen()) yMax = Math.max(yMax, p.tf[s]);
+  }
+  yMax = Math.max(yMax * 1.08, 1.2);
+  const X = t => 40 + (t / tMax) * (W - 55);
+  const Y = w => H - 26 - (w / yMax) * (H - 45);
+  // Raster
+  ctx.strokeStyle = '#e4e4e4'; ctx.fillStyle = '#888'; ctx.font = '11px system-ui';
+  for (let g = 0; g <= yMax; g += yMax > 4 ? 2 : 1) {
+    ctx.beginPath(); ctx.moveTo(40, Y(g)); ctx.lineTo(W - 15, Y(g)); ctx.stroke();
+    ctx.fillText(de(g, 1) + '×', 8, Y(g) + 4);
+  }
+  const tagAbstand = tMax > 72 ? 24 : 6;
+  for (let t = 0; t <= tMax; t += tagAbstand) {
+    ctx.fillText((t / 24) % 1 === 0 ? (t / 24) + ' d' : de(t / 24, 1) + ' d', X(t) - 14, H - 8);
+    ctx.beginPath(); ctx.strokeStyle = '#eee'; ctx.moveTo(X(t), 18); ctx.lineTo(X(t), H - 26); ctx.stroke();
+  }
+  // Kurven
+  function linie(werte, farbe, breite, gestrichelt) {
+    ctx.beginPath(); ctx.strokeStyle = farbe; ctx.lineWidth = breite;
+    ctx.setLineDash(gestrichelt ? [5, 4] : []);
+    kurve.forEach((p, i) => { const x = X(p.t), y = Y(werte(p)); i ? ctx.lineTo(x, y) : ctx.moveTo(x, y); });
+    ctx.stroke(); ctx.setLineDash([]);
+  }
+  linie(p => p.wirkung, '#b3261e', 2, false);
+  const tfFarben = { kokain: '#33518e', amphetamin: '#7a5c9e', lsd: '#2a8a4a' };
+  for (const s of genommeneSubstanzen()) linie(p => p.tf[s], tfFarben[s], 1.4, true);
+  document.getElementById('legende').innerHTML =
+    '<span style="color:#b3261e">— Wirkspiegel (relativ)</span>' +
+    genommeneSubstanzen().map(s => '<span style="color:' + tfFarben[s] + '">- - Toleranzfaktor ' + NAMEN[s] + '</span>').join('') +
+    '<span>Zeitachse in Tagen</span>';
+}
+
+// ===== Geführte Szenarien =====
+function muster(s, menge, intervall, tage) { // Seite-Hüllen-Helfer, kein Modellteil
+  for (let i = 0; i < tage; i++) { TM.einnahme(v, s, menge); TM.vergehen(v, intervall); }
+}
+
+const SZENARIEN = [
+  { titel: 'LSD: Folgetag vs. zwei Wochen',
+    beschreibung: 'Erste Einnahme (1,0), Redose am Folgetag, dann zwei Wochen Pause. Beobachte: Die Redose am Folgetag ' +
+      'wirkt nur noch rund zwei Drittel (chronische Toleranz, Halbwertszeit ≈ 2,5 Tage); nach zwei Wochen Pause ist ' +
+      'der Toleranzfaktor nahezu zurück auf 1,0 — die Erholung der 5-HT2A-Rezeptoren dauert etwa 1–2 Wochen.',
+    schritte: [
+      { label: 'LSD 1,0 nehmen', aktion: () => uiEinnahme('lsd') },
+      { label: '24 Stunden vergehen lassen', aktion: () => uiVergehen(24) },
+      { label: 'LSD 1,0 nehmen (Redose am Folgetag)', aktion: () => uiEinnahme('lsd') },
+      { label: '14 Tage vergehen lassen (Pause)', aktion: () => uiVergehen(336) }
+    ] },
+  { titel: 'Kokain: Session mit akuter Toleranz',
+    beschreibung: 'Zwei Einnahmen in derselben Session, 30 Minuten Abstand. Beobachte: Die zweite Einnahme steigt ' +
+      'deutlich schwächer an — das ist die akute Toleranz, die bei Kokain/Amphetamin dominiert und schon ' +
+      'innerhalb einer Session wirkt. Nach einigen Stunden ist sie weitgehend abgebaut; die chronische bleibt.',
+    schritte: [
+      { label: 'Kokain 1,0 nehmen', aktion: () => uiEinnahme('kokain') },
+      { label: '30 Minuten vergehen lassen', aktion: () => uiVergehen(0.5) },
+      { label: 'Kokain 1,0 nehmen (zweite in derselben Session)', aktion: () => uiEinnahme('kokain') },
+      { label: '6 Stunden vergehen lassen', aktion: () => uiVergehen(6) }
+    ] },
+  { titel: 'Kokain: täglich, 3 Wochen',
+    beschreibung: 'Regelmäßiger Konsum als Wiederholungsmuster: 1,0 pro Tag, drei Wochen lang. Beobachte: Der ' +
+      'chronische Toleranzfaktor steigt Woche für Woche; ab etwa Tag 10 erscheint die Warnung Dosis-Eskalation ' +
+      '(≥ 1,5×) — der Weg in die Dosis-Spirale wird sichtbar.',
+    schritte: [
+      { label: '7 Tage lang täglich Kokain 1,0', aktion: () => muster('kokain', 1, 24, 7) },
+      { label: '7 weitere Tage täglich Kokain 1,0', aktion: () => muster('kokain', 1, 24, 7) },
+      { label: '7 weitere Tage täglich Kokain 1,0', aktion: () => muster('kokain', 1, 24, 7) }
+    ] },
+  { titel: 'Kokain: Pause nach 3 Wochen',
+    beschreibung: 'Drei Wochen täglich, dann Konsumpause. Beobachte: Der Warnfaktor steigt — nach wenigen Tagen ' +
+      'Pause erscheint die Warnung, dass die gewohnte Dosis jetzt deutlich stärker wirkt (≥ 1,25×); nach zwei ' +
+      'Wochen Pause wirkt sie rund 1,5× stärker als im gewohnten Zustand. Genau das ist die Überdosierungs-Falle.',
+    schritte: [
+      { label: '21 Tage lang täglich Kokain 1,0', aktion: () => muster('kokain', 1, 24, 21) },
+      { label: '2 Tage Pause', aktion: () => uiVergehen(48) },
+      { label: '4 Tage Pause (Warnung erscheint)', aktion: () => uiVergehen(96) },
+      { label: '8 Tage Pause (Faktor ≈ 1,5×)', aktion: () => uiVergehen(192) }
+    ] },
+  { titel: 'Cross-Toleranz: Amphetamin nach Kokain',
+    beschreibung: 'Zwei Wochen tägliches Kokain, dann erstmals Amphetamin. Beobachte: Obwohl Amphetamin selbst ' +
+      'noch nie genommen wurde, liegt sein Toleranzfaktor über 1 — die partielle Cross-Toleranz der Stimulanzien ' +
+      'dämpft die Wirkung. (Beide Substanzen dürfen in einem Verlauf kombiniert werden.)',
+    schritte: [
+      { label: '14 Tage lang täglich Kokain 1,0', aktion: () => muster('kokain', 1, 24, 14) },
+      { label: 'Erstmals Amphetamin 1,0', aktion: () => uiEinnahme('amphetamin') }
+    ] },
+  { titel: 'Grenzfall: LSD im Stimulanzien-Verlauf',
+    beschreibung: 'Nach der ersten Stimulanzien-Einnahme wird der Versuch, LSD in denselben Verlauf zu nehmen, ' +
+      'abgelehnt: Ein Verlauf umfasst genau eine Substanzklasse — LSD und Stimulanzien sind nicht kombinierbar ' +
+      '(bewusste Projektentscheidung, damit der Simulator Mischkonsum über Klassengrenzen nicht als ' +
+      'simulierbar darstellt).',
+    schritte: [
+      { label: 'Kokain 1,0 nehmen', aktion: () => uiEinnahme('kokain') },
+      { label: 'LSD 1,0 versuchen → wird verweigert', aktion: () => uiEinnahme('lsd') }
+    ] }
+];
+
+let aktivesSzenario = -1, szenarioSchritt = 0;
+
+function zeigeTab(i) {
+  aktivesSzenario = i; szenarioSchritt = 0;
+  v = TM.neuerVerlauf();
+  const tabs = document.getElementById('tabs');
+  [...tabs.children].forEach((b, j) => b.classList.toggle('aktiv', j === i));
+  const s = SZENARIEN[i];
+  document.getElementById('szenarioBeschreibung').innerHTML = '<b>' + s.titel + '.</b> ' + s.beschreibung;
+  renderSzenarioSchritte();
+  meldung('Szenario gestartet (Verlauf zurückgesetzt).');
+  render();
+}
+
+function renderSzenarioSchritte() {
+  const s = SZENARIEN[aktivesSzenario], box = document.getElementById('szenarioSchritte');
+  box.innerHTML = '';
+  s.schritte.forEach((sch, j) => {
+    const b = document.createElement('button');
+    const nummer = 'Schritt ' + (j + 1) + ' von ' + s.schritte.length + ': ';
+    if (j < szenarioSchritt) { b.textContent = '✓ ' + nummer + sch.label; b.disabled = true; b.className = 'fertig'; }
+    else if (j === szenarioSchritt) { b.textContent = nummer + sch.label; b.onclick = () => { sch.aktion(); szenarioSchritt++; renderSzenarioSchritte(); }; }
+    else { b.textContent = nummer + sch.label; b.disabled = true; }
+    box.appendChild(b);
+  });
+  if (szenarioSchritt === s.schritte.length) meldung('Szenario abgeschlossen — frei weiterklicken oder ein neues Szenario starten.');
+}
+
+const tabs = document.getElementById('tabs');
+SZENARIEN.forEach((s, i) => {
+  const b = document.createElement('button');
+  b.textContent = s.titel;
+  b.onclick = () => zeigeTab(i);
+  tabs.appendChild(b);
+});
+
+render();
+</script>
+</body>
+</html>
