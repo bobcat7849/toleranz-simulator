@@ -28,6 +28,7 @@ const el = {
   musterStartTag: document.getElementById('muster-start-tag'),
   musterStartStunde: document.getElementById('muster-start-stunde'),
   musterMeldung: document.getElementById('muster-meldung'),
+  warnungen: document.getElementById('warnungen'),
   kennzahlen: document.getElementById('kennzahlen'),
   kurve: document.getElementById('kurve'),
   verlauf: document.getElementById('verlauf')
@@ -160,6 +161,7 @@ function zeigeKennzahlen(res) {
     const zeilen = [
       ['Toleranzlevel', faktor(k.toleranzlevel)],
       ['Äquivalente Dosis', faktor(k.aequequivalenteDosis)],
+      ['Eskalationsmaß (chronisch)', faktor(k.eskalationsmass)],
       ['Warnfaktor', faktor(k.warnfaktor)],
       ['Zeit seit letzter Einnahme', zeitText(k.zeitSeitLetzterEinnahme)]
     ];
@@ -172,6 +174,41 @@ function zeigeKennzahlen(res) {
     }
     karte.appendChild(liste);
     el.kennzahlen.appendChild(karte);
+  }
+}
+
+function zeigeWarnungen(res) {
+  el.warnungen.textContent = '';
+  if (!res.ok) return;
+  if (res.warnungen.length === 0) {
+    const p = document.createElement('p');
+    p.className = 'keine-warnung';
+    p.textContent = 'Keine Risikowarnung aktiv.';
+    el.warnungen.appendChild(p);
+    return;
+  }
+  for (const w of res.warnungen) {
+    const box = document.createElement('p');
+    box.className = 'warnung';
+    const symbol = document.createElement('span');
+    symbol.className = 'warn-symbol';
+    symbol.setAttribute('aria-hidden', 'true');
+    symbol.textContent = '⚠';
+    const text = document.createElement('span');
+    const name = (PROFILE[w.substanz] && PROFILE[w.substanz].name) || w.substanz;
+    if (w.typ === 'eskalation') {
+      text.textContent = 'Dosis-Eskalation (' + name + '): Das chronische Toleranzlevel liegt bei ' +
+        faktor(w.wert) + ' und erreicht die Warnschwelle ' + faktor(w.schwelle) + '.';
+    } else if (w.typ === 'pause') {
+      text.textContent = 'Risiko nach Konsumpause (' + name + '): Die gewohnte Dosis wirkt ' +
+        faktor(w.wert) + ' stärker als zuletzt gewohnt und überschreitet die Warnschwelle ' +
+        faktor(w.schwelle) + '.';
+    } else {
+      text.textContent = 'Warnung (' + name + '): Wert ' + faktor(w.wert) +
+        ', Schwelle ' + faktor(w.schwelle) + '.';
+    }
+    box.append(symbol, text);
+    el.warnungen.appendChild(box);
   }
 }
 
@@ -267,6 +304,7 @@ function zeigeVerlauf() {
 
 function rendere() {
   const res = simuliere(PROFILE, verlaufFuerKern());
+  zeigeWarnungen(res);
   zeigeKennzahlen(res);
   zeigeKurve(res);
   zeigeVerlauf();

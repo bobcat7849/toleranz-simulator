@@ -171,6 +171,37 @@ select:focus-visible {
   height: auto;
 }
 
+.warnungen {
+  margin-bottom: 10px;
+}
+
+.warnung {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  margin: 0 0 8px;
+  padding: 8px 10px;
+  border: 2px solid var(--warn);
+  border-radius: 8px;
+  background: var(--warn-hintergrund);
+  color: var(--warn);
+  font-size: 14px;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.warn-symbol {
+  flex: 0 0 auto;
+  font-size: 16px;
+  line-height: 1.2;
+}
+
+.keine-warnung {
+  margin: 0 0 8px;
+  color: var(--gut);
+  font-size: 14px;
+}
+
 .kennzahlen-allgemein {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
