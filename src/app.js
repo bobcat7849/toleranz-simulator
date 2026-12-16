@@ -31,11 +31,27 @@ const el = {
   warnungen: document.getElementById('warnungen'),
   kennzahlen: document.getElementById('kennzahlen'),
   kurve: document.getElementById('kurve'),
+  profilSubstanz: document.getElementById('profil-substanz'),
+  profilInhalt: document.getElementById('profil-inhalt'),
   verlauf: document.getElementById('verlauf')
 };
 
 const zahl = (x, n = 2) => Number(x).toFixed(n).replace('.', ',');
 const faktor = (x, n = 2) => zahl(x, n) + '×';
+
+function zahlKurz(x) {
+  return Number(x).toFixed(2).replace(/\.?0+$/, '').replace('.', ',');
+}
+
+function faktorKurz(x) {
+  return zahlKurz(x) + '×';
+}
+
+function dauerWert(stunden) {
+  const basis = zahlKurz(stunden) + ' h';
+  if (stunden >= 24) return basis + ' (' + zahlKurz(stunden / 24) + ' Tage)';
+  return basis;
+}
 
 function zeitText(t) {
   const stunden = Math.max(0, t);
@@ -87,6 +103,52 @@ function fuelleAuswahl(auswahl) {
 function fuellSubstanzAuswahl() {
   fuelleAuswahl(el.substanz);
   fuelleAuswahl(el.musterSubstanz);
+  fuelleAuswahl(el.profilSubstanz);
+}
+
+function zeigeProfil() {
+  const id = el.profilSubstanz.value;
+  const p = PROFILE[id];
+  el.profilInhalt.textContent = '';
+  if (!p) return;
+  const karte = document.createElement('div');
+  karte.className = 'substanzkarte';
+  const titel = document.createElement('h3');
+  titel.textContent = (p.name || id) + ' — ' + (KLASSEN_NAMEN[p.klasse] || p.klasse);
+  karte.appendChild(titel);
+  const liste = document.createElement('dl');
+  liste.className = 'kennzahlen-liste';
+  const zeilen = [
+    ['Wirk-Halbwertszeit', dauerWert(p.wirkungHW)],
+    ['Akute Toleranz: Halbwertszeit', dauerWert(p.akut.hw)],
+    ['Akute Toleranz: Aufbau', zahlKurz(p.akut.aufbau)],
+    ['Akute Toleranz: Gewicht', zahlKurz(p.akut.gewicht)],
+    ['Chronische Toleranz: Halbwertszeit', dauerWert(p.chronisch.hw)],
+    ['Chronische Toleranz: Aufbau', zahlKurz(p.chronisch.aufbau)],
+    ['Chronische Toleranz: Gewicht', zahlKurz(p.chronisch.gewicht)]
+  ];
+  const cross = Object.entries(p.cross || {});
+  if (cross.length === 0) {
+    zeilen.push(['Cross-Toleranz-Faktoren', '— (keine)']);
+  } else {
+    for (const [ziel, wert] of cross) {
+      const zielName = (PROFILE[ziel] && PROFILE[ziel].name) || ziel;
+      zeilen.push(['Cross-Toleranz auf ' + zielName, faktorKurz(wert)]);
+    }
+  }
+  zeilen.push(
+    ['Warnschwelle Dosis-Eskalation', faktorKurz(p.warnSchwellen.eskalation)],
+    ['Warnschwelle nach Konsumpause', faktorKurz(p.warnSchwellen.pause)]
+  );
+  for (const [name, wert] of zeilen) {
+    const dt = document.createElement('dt');
+    dt.textContent = name;
+    const dd = document.createElement('dd');
+    dd.textContent = wert;
+    liste.append(dt, dd);
+  }
+  karte.appendChild(liste);
+  el.profilInhalt.appendChild(karte);
 }
 
 function verlaufFuerKern() {
@@ -413,4 +475,6 @@ fuellSubstanzAuswahl();
 el.form.addEventListener('submit', fuegeEinzeldoseHinzu);
 el.musterForm.addEventListener('submit', fuegeMusterHinzu);
 el.horizont.addEventListener('input', fuegeHorizontHinzu);
+el.profilSubstanz.addEventListener('change', zeigeProfil);
+zeigeProfil();
 zeigeAlles();
