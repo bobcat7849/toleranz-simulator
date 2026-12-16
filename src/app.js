@@ -3,6 +3,7 @@
 import { simuliere } from './core.js';
 import { PROFILE, KLASSEN_NAMEN } from './profiles.js';
 import { erzeugeKurvenSvg } from './chart.js';
+import { lade, speichere, loesche } from './storage.js';
 
 const zustand = {
   verlauf: {
@@ -33,8 +34,17 @@ const el = {
   kurve: document.getElementById('kurve'),
   profilSubstanz: document.getElementById('profil-substanz'),
   profilInhalt: document.getElementById('profil-inhalt'),
-  verlauf: document.getElementById('verlauf')
+  verlauf: document.getElementById('verlauf'),
+  speicherHinweis: document.getElementById('speicher-hinweis'),
+  loeschen: document.getElementById('alle-daten-loeschen')
 };
+
+let SPEICHER_BACKEND = null;
+try {
+  SPEICHER_BACKEND = window.localStorage;
+} catch {
+  SPEICHER_BACKEND = null;
+}
 
 const zahl = (x, n = 2) => Number(x).toFixed(n).replace('.', ',');
 const faktor = (x, n = 2) => zahl(x, n) + '×';
@@ -83,6 +93,48 @@ function letztesEreignis(verlauf = zustand.verlauf) {
 
 function effektiverHorizont(verlauf = zustand.verlauf) {
   return letztesEreignis(verlauf) + zustand.horizontTage * 24;
+}
+
+function horizontTageAusVerlauf(verlauf) {
+  const letzte = letztesEreignis(verlauf);
+  if (Number.isFinite(verlauf.horizont) && verlauf.horizont >= letzte) {
+    return (verlauf.horizont - letzte) / 24;
+  }
+  return 14;
+}
+
+function speichereStand() {
+  try {
+    speichere(SPEICHER_BACKEND, {
+      einzeldosen: zustand.verlauf.einzeldosen,
+      muster: zustand.verlauf.muster,
+      horizont: effektiverHorizont()
+    });
+  } catch {
+    setzeMeldung('Speichern im Browser nicht möglich; der Verlauf bleibt nur in dieser Sitzung.', true, el.speicherHinweis);
+  }
+}
+
+function ladeGespeichertenStand() {
+  let res;
+  try {
+    res = lade(SPEICHER_BACKEND);
+  } catch {
+    setzeMeldung('Lokaler Speicher nicht verfügbar; der Verlauf bleibt nur in dieser Sitzung.', true, el.speicherHinweis);
+    return;
+  }
+  if (res.ok) {
+    if (res.vorhanden) {
+      zustand.verlauf.einzeldosen = res.verlauf.einzeldosen;
+      zustand.verlauf.muster = res.verlauf.muster;
+      zustand.horizontTage = horizontTageAusVerlauf(res.verlauf);
+    }
+    return;
+  }
+  zustand.verlauf.einzeldosen = [];
+  zustand.verlauf.muster = [];
+  zustand.horizontTage = 14;
+  setzeMeldung(res.grund, true, el.speicherHinweis);
 }
 
 function setzeMeldung(text, istFehler = false, ziel = el.meldung) {
@@ -325,6 +377,7 @@ function zeigeVerlauf() {
         entfernen.setAttribute('aria-label', 'Einzeldose entfernen: ' + text.textContent);
         entfernen.addEventListener('click', () => {
           zustand.verlauf.einzeldosen.splice(d.index, 1);
+          speichereStand();
           setzeMeldung('Einzeldose entfernt.');
           zeigeAlles();
         });
@@ -354,6 +407,7 @@ function zeigeVerlauf() {
       entfernen.setAttribute('aria-label', 'Muster entfernen: ' + text.textContent);
       entfernen.addEventListener('click', () => {
         zustand.verlauf.muster.splice(index, 1);
+        speichereStand();
         setzeMeldung('Muster entfernt.', false, el.musterMeldung);
         zeigeAlles();
       });
@@ -414,6 +468,7 @@ function fuegeEinzeldoseHinzu(ereignis) {
     return;
   }
   zustand.verlauf.einzeldosen.push({ substanz, menge, zeitpunkt: tag * 24 + stunde });
+  speichereStand();
   setzeMeldung('Einnahme hinzugefügt.');
   rendere();
 }
@@ -456,6 +511,7 @@ function fuegeMusterHinzu(ereignis) {
     return;
   }
   zustand.verlauf.muster.push(neuesMuster);
+  speichereStand();
   setzeMeldung('Muster hinzugefügt.', false, el.musterMeldung);
   rendere();
 }
@@ -468,13 +524,34 @@ function fuegeHorizontHinzu() {
     return;
   }
   zustand.horizontTage = roh;
+  speichereStand();
   rendere();
 }
 
+function loescheAlleDaten() {
+  const ok = window.confirm('Alle gespeicherten Daten im Browser wirklich löschen?');
+  if (!ok) return;
+  try {
+    loesche(SPEICHER_BACKEND);
+  } catch {
+    setzeMeldung('Löschen im Browser nicht möglich.', true, el.speicherHinweis);
+    return;
+  }
+  zustand.verlauf.einzeldosen.length = 0;
+  zustand.verlauf.muster.length = 0;
+  zustand.horizontTage = 14;
+  setzeMeldung('Alle Daten wurden aus dem Browser gelöscht.', false, el.speicherHinweis);
+  setzeMeldung('');
+  setzeMeldung('', false, el.musterMeldung);
+  zeigeAlles();
+}
+
 fuellSubstanzAuswahl();
+ladeGespeichertenStand();
 el.form.addEventListener('submit', fuegeEinzeldoseHinzu);
 el.musterForm.addEventListener('submit', fuegeMusterHinzu);
 el.horizont.addEventListener('input', fuegeHorizontHinzu);
 el.profilSubstanz.addEventListener('change', zeigeProfil);
+el.loeschen.addEventListener('click', loescheAlleDaten);
 zeigeProfil();
 zeigeAlles();

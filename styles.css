@@ -292,6 +292,21 @@ dl.kennzahlen-liste dd {
   font-size: 13px;
 }
 
+.verlauf-aktionen {
+  margin-top: 12px;
+}
+
+button.gefahr {
+  border-color: var(--warn);
+  color: var(--warn);
+}
+
+button.gefahr:hover {
+  background: var(--warn-hintergrund);
+  border-color: var(--warn);
+  color: var(--warn);
+}
+
 footer {
   color: var(--gedaempft);
   font-size: 13px;

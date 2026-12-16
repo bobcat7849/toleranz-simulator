@@ -17,6 +17,8 @@
   </header>
 
   <main>
+    <p id="speicher-hinweis" class="meldung" role="status" aria-live="polite"></p>
+
     <section aria-labelledby="eingabe-titel">
       <h2 id="eingabe-titel">Einnahme erfassen</h2>
       <p class="erklaerung">
@@ -119,6 +121,9 @@
     <section aria-labelledby="verlauf-titel">
       <h2 id="verlauf-titel">Verlauf</h2>
       <div id="verlauf"></div>
+      <div class="verlauf-aktionen">
+        <button id="alle-daten-loeschen" type="button" class="gefahr">Alle Daten löschen</button>
+      </div>
     </section>
   </main>
 
