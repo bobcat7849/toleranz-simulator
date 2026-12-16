@@ -92,7 +92,8 @@ test('T4.4 Leere Eingabe: gültiges leeres SVG mit Achsen, kein Crash', () => {
   const svg = erzeugeKurvenSvg({ kurve: [], substanzen: [] });
   pruefeWohlgeformt(svg);
   assert.ok(svg.includes('Zeit (Tage)'));
-  assert.ok(svg.includes('Werte (×-Faktoren)'));
+  assert.ok(svg.includes('Wirkspiegel (×-Faktoren)'));
+  assert.ok(svg.includes('Toleranzlevel (×-Faktoren)'));
   assert.ok(svg.includes('0 d'));
   assert.ok(svg.includes('×'));
   assert.equal(punkteJePolyline(svg).length, 0);
@@ -126,7 +127,25 @@ test('T4.6 Deutsche Achsen: Zeit-Ticks in Tagen (48 h → 2 d), Wert-Achse in ×
   assert.ok(svg.includes('>0 d</text>'));
   assert.ok(svg.includes('×</text>'));
   assert.ok(svg.includes('Zeit (Tage)'));
-  assert.ok(svg.includes('Werte (×-Faktoren)'));
+  assert.ok(svg.includes('Wirkspiegel (×-Faktoren)'));
+  assert.ok(svg.includes('Toleranzlevel (×-Faktoren)'));
+});
+
+test('T4.10 Getrennte Y-Achsen: Wirkspiegel links, Toleranzlevel rechts mit eigener Skala', () => {
+  const svg = erzeugeKurvenSvg({
+    kurve: [
+      { t: 0, wirkung: 1, tf: { kokain: 10 } },
+      { t: 24, wirkung: 0.5, tf: { kokain: 6 } }
+    ],
+    substanzen: ['kokain'],
+    namen: { kokain: 'Kokain' }
+  });
+  pruefeWohlgeformt(svg);
+  const links = [...svg.matchAll(/class="achse-links" x="[^"]*" y="[^"]*" text-anchor="end" font-size="11" fill="#a11d17">([^<]+)</g)].map((m) => m[1]);
+  const rechts = [...svg.matchAll(/class="achse-rechts" x="[^"]*" y="[^"]*" text-anchor="start" font-size="11" fill="#4d5563">([^<]+)</g)].map((m) => m[1]);
+  assert.ok(links.length > 0 && rechts.length > 0);
+  assert.ok(!links.includes('15,0×'), 'linke Achse bleibt auf Wirkspiegel-Skala');
+  assert.ok(rechts.includes('15,0×'), 'rechte Achse zeigt Toleranzlevel-Skala');
 });
 
 test('T4.7 Strichlierung: Wirkspiegel durchgezogen, Toleranz gestrichelt, nicht nur Farbe', () => {

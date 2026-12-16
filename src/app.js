@@ -25,9 +25,8 @@ const el = {
   musterSubstanz: document.getElementById('muster-substanz'),
   musterMenge: document.getElementById('muster-menge'),
   musterIntervall: document.getElementById('muster-intervall'),
+  musterIntervallEinheit: document.getElementById('muster-intervall-einheit'),
   musterDauer: document.getElementById('muster-dauer'),
-  musterStartTag: document.getElementById('muster-start-tag'),
-  musterStartStunde: document.getElementById('muster-start-stunde'),
   musterMeldung: document.getElementById('muster-meldung'),
   warnungen: document.getElementById('warnungen'),
   kennzahlen: document.getElementById('kennzahlen'),
@@ -72,11 +71,10 @@ function zeitText(t) {
 }
 
 function letzteMusterZeit(m) {
-  const start = Number.isFinite(m.start) ? m.start : 0;
   const dauerStunden = m.dauer * 24;
-  if (!(m.intervall > 0) || !(dauerStunden > 0)) return start;
+  if (!(m.intervall > 0) || !(dauerStunden > 0)) return 0;
   const kMax = Math.max(0, Math.ceil((dauerStunden - 1e-9) / m.intervall) - 1);
-  return start + kMax * m.intervall;
+  return kMax * m.intervall;
 }
 
 function letztesEreignis(verlauf = zustand.verlauf) {
@@ -397,10 +395,10 @@ function zeigeVerlauf() {
       const li = document.createElement('li');
       const text = document.createElement('span');
       const name = (PROFILE[m.substanz] && PROFILE[m.substanz].name) || m.substanz;
-      const start = Number.isFinite(m.start) ? m.start : 0;
+      const inTagen = m.einheit === 'd';
+      const intervallText = inTagen ? zahl(m.intervall / 24, 2) + ' Tage' : zahl(m.intervall, 2) + ' h';
       text.textContent = name + ', Faktor ' + zahl(m.menge, 2) +
-        ', alle ' + zahl(m.intervall, 2) + ' h, Dauer ' + zahl(m.dauer, 2) + ' Tage, ' +
-        'Start Tag ' + Math.floor(start / 24) + ', Stunde ' + zahl(start % 24, 1);
+        ', alle ' + intervallText + ', Dauer ' + zahl(m.dauer, 2) + ' Tage';
       const entfernen = document.createElement('button');
       entfernen.type = 'button';
       entfernen.textContent = 'Entfernen';
@@ -477,21 +475,16 @@ function fuegeMusterHinzu(ereignis) {
   ereignis.preventDefault();
   const substanz = el.musterSubstanz.value;
   const menge = Number(el.musterMenge.value);
-  const intervall = Number(el.musterIntervall.value);
+  const intervallEingabe = Number(el.musterIntervall.value);
+  const einheit = el.musterIntervallEinheit.value === 'd' ? 'd' : 'h';
   const dauer = Number(el.musterDauer.value);
-  const startTag = Number(el.musterStartTag.value);
-  const startStunde = Number(el.musterStartStunde.value);
 
-  if (!Number.isFinite(startTag) || startTag < 0 || !Number.isFinite(startStunde) || startStunde < 0) {
-    setzeMeldung('Start-Tag und Start-Stunde müssen Zahlen ab 0 sein.', true, el.musterMeldung);
-    return;
-  }
   if (!Number.isFinite(menge) || menge <= 0) {
     setzeMeldung('Die relative Menge muss eine Zahl größer als 0 sein.', true, el.musterMeldung);
     return;
   }
-  if (!Number.isFinite(intervall) || intervall <= 0) {
-    setzeMeldung('Das Intervall muss eine Zahl größer als 0 Stunden sein.', true, el.musterMeldung);
+  if (!Number.isFinite(intervallEingabe) || intervallEingabe <= 0) {
+    setzeMeldung('Das Intervall muss eine Zahl größer als 0 sein.', true, el.musterMeldung);
     return;
   }
   if (!Number.isFinite(dauer) || dauer <= 0) {
@@ -499,7 +492,8 @@ function fuegeMusterHinzu(ereignis) {
     return;
   }
 
-  const neuesMuster = { substanz, menge, intervall, dauer, start: startTag * 24 + startStunde };
+  const intervall = einheit === 'd' ? intervallEingabe * 24 : intervallEingabe;
+  const neuesMuster = { substanz, menge, intervall, dauer, einheit };
   const kandidat = {
     einzeldosen: zustand.verlauf.einzeldosen,
     muster: [...zustand.verlauf.muster, neuesMuster]

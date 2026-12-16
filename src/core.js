@@ -47,10 +47,6 @@ function validiere(profile, verlauf) {
     if (!istZahl(m.dauer) || m.dauer <= 0) {
       return fehler('dauer', 'Die Dauer muss eine Zahl größer als 0 Tage sein.');
     }
-    const start = m.start === undefined ? 0 : m.start;
-    if (!istZahl(start) || start < 0) {
-      return fehler('start', 'Der Startzeitpunkt muss eine Zahl ab 0 Stunden sein.');
-    }
   }
   if (verlauf.horizont !== undefined && verlauf.horizont !== null) {
     if (!istZahl(verlauf.horizont) || verlauf.horizont < 0) {
@@ -62,11 +58,10 @@ function validiere(profile, verlauf) {
 
 function loeseMusterAuf(muster, reihenfolge) {
   const ereignisse = [];
-  const start = muster.start === undefined ? 0 : muster.start;
-  const ende = start + muster.dauer * TAGE;
+  const ende = muster.dauer * TAGE;
   let k = 0;
   for (;;) {
-    const t = start + k * muster.intervall;
+    const t = k * muster.intervall;
     if (t >= ende - 1e-9) break;
     ereignisse.push({ t, substanz: muster.substanz, menge: muster.menge, reihenfolge: reihenfolge + k });
     k++;

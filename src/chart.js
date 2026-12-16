@@ -75,7 +75,7 @@ export function erzeugeKurvenSvg({
   const W = Math.max(240, Number(breite) || 640);
   const H = Math.max(180, Number(hoehe) || 280);
   const randLinks = 48;
-  const randRechts = 14;
+  const randRechts = 48;
   const randOben = 16;
   const randUnten = 34;
   const plotB = Math.max(40, W - randLinks - randRechts);
@@ -85,19 +85,23 @@ export function erzeugeKurvenSvg({
   const tMaxRoh = punkte.length ? punkte[punkte.length - 1].t : 0;
   const tMax = Math.max(Number(tMaxRoh) || 0, 24);
 
-  let yMaxRoh = 1.2;
+  let wirkungMaxRoh = 1.2;
+  let toleranzMaxRoh = 1.2;
   for (const pt of punkte) {
-    if (Number.isFinite(pt.wirkung)) yMaxRoh = Math.max(yMaxRoh, pt.wirkung * 1.08);
+    if (Number.isFinite(pt.wirkung)) wirkungMaxRoh = Math.max(wirkungMaxRoh, pt.wirkung * 1.08);
     for (const id of substanzen) {
       const v = pt.tf && pt.tf[id];
-      if (Number.isFinite(v)) yMaxRoh = Math.max(yMaxRoh, v * 1.08);
+      if (Number.isFinite(v)) toleranzMaxRoh = Math.max(toleranzMaxRoh, v * 1.08);
     }
   }
-  const ySchritt = yTickSchritt(yMaxRoh);
-  const yMax = Math.max(ySchritt, Math.ceil(yMaxRoh / ySchritt) * ySchritt);
+  const wirkungSchritt = yTickSchritt(wirkungMaxRoh);
+  const wirkungMax = Math.max(wirkungSchritt, Math.ceil(wirkungMaxRoh / wirkungSchritt) * wirkungSchritt);
+  const toleranzSchritt = yTickSchritt(toleranzMaxRoh);
+  const toleranzMax = Math.max(toleranzSchritt, Math.ceil(toleranzMaxRoh / toleranzSchritt) * toleranzSchritt);
 
   const X = (t) => randLinks + (Math.max(0, Math.min(tMax, t)) / tMax) * plotB;
-  const Y = (w) => randOben + (1 - Math.max(0, Math.min(yMax, w)) / yMax) * plotH;
+  const YLinks = (w) => randOben + (1 - Math.max(0, Math.min(wirkungMax, w)) / wirkungMax) * plotH;
+  const YRechts = (w) => randOben + (1 - Math.max(0, Math.min(toleranzMax, w)) / toleranzMax) * plotH;
 
   const teile = [];
   teile.push(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${W} ${H}" role="img" aria-label="${escapeXml(ariaLabel(punkte, substanzen, namen, tMax))}" class="kurven-svg">`);
@@ -105,10 +109,16 @@ export function erzeugeKurvenSvg({
   // Achsenbeschriftungen und Raster
   teile.push(`<rect x="${randLinks}" y="${randOben}" width="${plotB}" height="${plotH}" fill="#ffffff" stroke="#cfd5df" stroke-width="1" />`);
 
-  for (let v = 0; v <= yMax + 1e-9; v += ySchritt) {
-    const y = Y(v);
+  for (let v = 0; v <= wirkungMax + 1e-9; v += wirkungSchritt) {
+    const y = YLinks(v);
     teile.push(`<line x1="${randLinks}" y1="${koordinate(y)}" x2="${randLinks + plotB}" y2="${koordinate(y)}" stroke="#e4e8ef" stroke-width="1" />`);
-    teile.push(`<text x="${randLinks - 6}" y="${koordinate(y + 4)}" text-anchor="end" font-size="11" fill="#4d5563">${escapeXml(zahlDe(v, 1) + '×')}</text>`);
+    teile.push(`<text class="achse-links" x="${randLinks - 6}" y="${koordinate(y + 4)}" text-anchor="end" font-size="11" fill="#a11d17">${escapeXml(zahlDe(v, 1) + '×')}</text>`);
+  }
+
+  for (let v = 0; v <= toleranzMax + 1e-9; v += toleranzSchritt) {
+    const y = YRechts(v);
+    teile.push(`<line x1="${randLinks + plotB}" y1="${koordinate(y)}" x2="${randLinks + plotB + 4}" y2="${koordinate(y)}" stroke="#cfd5df" stroke-width="1" />`);
+    teile.push(`<text class="achse-rechts" x="${randLinks + plotB + 6}" y="${koordinate(y + 4)}" text-anchor="start" font-size="11" fill="#4d5563">${escapeXml(zahlDe(v, 1) + '×')}</text>`);
   }
 
   const daysMax = tMax / 24;
@@ -121,14 +131,15 @@ export function erzeugeKurvenSvg({
   }
 
   teile.push(`<text x="${randLinks + plotB / 2}" y="${H - 4}" text-anchor="middle" font-size="12" fill="#1d2430">Zeit (Tage)</text>`);
-  teile.push(`<text x="12" y="${randOben + plotH / 2}" text-anchor="middle" font-size="12" fill="#1d2430" transform="rotate(-90 12 ${randOben + plotH / 2})">Werte (×-Faktoren)</text>`);
+  teile.push(`<text x="12" y="${randOben + plotH / 2}" text-anchor="middle" font-size="12" fill="#1d2430" transform="rotate(-90 12 ${randOben + plotH / 2})">Wirkspiegel (×-Faktoren)</text>`);
+  teile.push(`<text x="${W - 12}" y="${randOben + plotH / 2}" text-anchor="middle" font-size="12" fill="#1d2430" transform="rotate(-90 ${W - 12} ${randOben + plotH / 2})">Toleranzlevel (×-Faktoren)</text>`);
 
   if (punkte.length === 0) {
     teile.push(`<text x="${randLinks + plotB / 2}" y="${randOben + plotH / 2}" text-anchor="middle" font-size="13" fill="#4d5563">Noch keine Kurvenpunkte</text>`);
   } else {
     const idxs = dezimiereIndizes(punkte.length);
     const wirksam = idxs
-      .map((i) => `${koordinate(X(punkte[i].t))},${koordinate(Y(punkte[i].wirkung || 0))}`)
+      .map((i) => `${koordinate(X(punkte[i].t))},${koordinate(YLinks(punkte[i].wirkung || 0))}`)
       .join(' ');
     teile.push(`<polyline class="serie-wirkung" data-serie="wirkung" fill="none" stroke="#a11d17" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" points="${wirksam}" />`);
 
@@ -137,7 +148,7 @@ export function erzeugeKurvenSvg({
       const punkteSerie = idxs
         .map((i) => {
           const v = (punkte[i].tf && Number.isFinite(punkte[i].tf[id])) ? punkte[i].tf[id] : 1;
-          return `${koordinate(X(punkte[i].t))},${koordinate(Y(v))}`;
+          return `${koordinate(X(punkte[i].t))},${koordinate(YRechts(v))}`;
         })
         .join(' ');
       teile.push(`<polyline class="serie-toleranz" data-serie="toleranz-${escapeXml(id)}" fill="none" stroke="${farbe}" stroke-width="1.5" stroke-dasharray="6 4" stroke-linejoin="round" stroke-linecap="round" points="${punkteSerie}" />`);
@@ -174,7 +185,7 @@ export function erzeugeKurvenSvg({
 
 function ariaLabel(punkte, substanzen, namen, tMax) {
   if (punkte.length === 0) {
-    return 'Leere Kurve ohne Kurvenpunkte; Achsen in Tagen und ×-Faktoren.';
+    return 'Leere Kurve ohne Kurvenpunkte; X-Achse in Tagen, linke Y-Achse Wirkspiegel und rechte Y-Achse Toleranzlevel in ×-Faktoren.';
   }
   const tage = tagDe(tMax / 24, 1);
   let maxWirkung = 0;
@@ -184,5 +195,6 @@ function ariaLabel(punkte, substanzen, namen, tMax) {
     ? ' und Toleranzlevel für ' + namenListe.join(', ')
     : '';
   return `Kurve über ${tage} Tage: Wirkspiegel${toleranzText}; ` +
-    `maximaler Wirkspiegel ${zahlDe(maxWirkung, 2)}×; durchgezogene Wirklinie, gestrichelte Toleranzlinien.`;
+    `maximaler Wirkspiegel ${zahlDe(maxWirkung, 2)}×; linke Y-Achse Wirkspiegel, rechte Y-Achse Toleranzlevel; ` +
+    `durchgezogene Wirklinie, gestrichelte Toleranzlinien.`;
 }

@@ -10,7 +10,7 @@ FR-007 verlangt Wirkspiegel und Toleranzlevel als Kurve. NFR-001 setzt dem gesam
 
 ## Decision
 
-Der Kurven-Renderer ist eigener, handgerollter Code als reine Funktion: Kurvenpunkte (bereits dezimiert, ADR-004) plus Zielbreite → SVG-Markup als String, das die Schale nur noch einhängt. Responsiv über `viewBox` (320 px bis Desktop), Achsen deutsch (Tage, ×-Faktoren), Legende als Text, Linien zusätzlich über Strichlierung unterschieden.
+Der Kurven-Renderer ist eigener, handgerollter Code als reine Funktion: Kurvenpunkte (bereits dezimiert, ADR-004) plus Zielbreite → SVG-Markup als String, das die Schale nur noch einhängt. Responsiv über `viewBox` (320 px bis Desktop), Achsen deutsch (Tage; getrennte Y-Achsen links Wirkspiegel, rechts Toleranzlevel, ×-Faktoren), Legende als Text, Linien zusätzlich über Strichlierung unterschieden.
 
 ## Consequences
 

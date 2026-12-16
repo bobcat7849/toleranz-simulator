@@ -32,24 +32,24 @@ function fixtureVerlauf() {
       { substanz: 'amphetamin', menge: 0.5, zeitpunkt: 6.5 }
     ],
     muster: [
-      { substanz: 'kokain', menge: 1, intervall: 24, dauer: 7, start: 0 },
-      { substanz: 'kokain', menge: 0.75, intervall: 48, dauer: 14, start: 12 }
+      { substanz: 'kokain', menge: 1, intervall: 24, dauer: 7 },
+      { substanz: 'kokain', menge: 0.75, intervall: 48, dauer: 14 }
     ],
     horizont: 336
   };
 }
 
-test('T8.1 Roundtrip: speichern → laden liefert identische Daten, version == 1', () => {
+test('T8.1 Roundtrip: speichern → laden liefert identische Daten, version == 2', () => {
   const backend = fakeBackend();
   const verlauf = fixtureVerlauf();
   speichere(backend, verlauf);
   const roh = JSON.parse(backend.getItem(SCHLUESSEL));
-  assert.equal(roh.version, 1);
+  assert.equal(roh.version, 2);
   assert.equal(roh.version, VERSION);
   const res = lade(backend);
   assert.equal(res.ok, true);
   assert.equal(res.vorhanden, true);
-  assert.equal(res.version, 1);
+  assert.equal(res.version, 2);
   assert.deepEqual(res.verlauf, verlauf);
 });
 
@@ -65,7 +65,7 @@ test('T8.2 Speichern bei jeder Änderung: Backend hat nach jedem Speichern den a
   assert.deepEqual(lade(backend).verlauf, verlauf);
 
   verlauf.horizont = 480;
-  verlauf.muster.push({ substanz: 'kokain', menge: 0.5, intervall: 12, dauer: 2, start: 24 });
+  verlauf.muster.push({ substanz: 'kokain', menge: 0.5, intervall: 12, dauer: 2 });
   speichere(backend, verlauf);
   assert.deepEqual(lade(backend).verlauf, verlauf);
 
@@ -102,21 +102,21 @@ test('T8.4 Nur relatives Schema: Persistierter String enthält nur erlaubte Feld
   const json = speichere(backend, verlauf);
   const roh = JSON.parse(json);
   assert.deepEqual(Object.keys(roh).sort(), ['verlauf', 'version']);
-  assert.equal(roh.version, 1);
+  assert.equal(roh.version, 2);
   assert.deepEqual(Object.keys(roh.verlauf).sort(), ['einzeldosen', 'horizont', 'muster']);
   for (const d of roh.verlauf.einzeldosen) {
     assert.deepEqual(Object.keys(d).sort(), ['menge', 'substanz', 'zeitpunkt']);
     assert.equal('mg' in d, false);
   }
   for (const m of roh.verlauf.muster) {
-    assert.deepEqual(Object.keys(m).sort(), ['dauer', 'intervall', 'menge', 'start', 'substanz']);
+    assert.deepEqual(Object.keys(m).sort(), ['dauer', 'intervall', 'menge', 'substanz']);
   }
   assert.equal('notiz' in roh.verlauf, false);
   assert.equal('mg' in roh.verlauf.einzeldosen[0], false);
 });
 
 test('T8.5 Version-Konflikt/korruptes JSON: definiertes Fehlerergebnis, kein Crash, nichts überschrieben', () => {
-  const alt = JSON.stringify({ version: 2, verlauf: fixtureVerlauf() });
+  const alt = JSON.stringify({ version: 3, verlauf: fixtureVerlauf() });
   const backendAlt = fakeBackend({ [SCHLUESSEL]: alt });
   const resAlt = lade(backendAlt);
   assert.equal(resAlt.ok, false);
@@ -141,4 +141,33 @@ test('T8.5 Version-Konflikt/korruptes JSON: definiertes Fehlerergebnis, kein Cra
   assert.equal(resSchema.fehler, 'schema');
   assert.deepEqual(resSchema.verlauf, leererVerlauf());
   assert.equal(backendSchema.getItem(SCHLUESSEL), schemaFalsch);
+});
+
+test('T8.6 Migration Version 1 → 2: Muster mit start werden mit start = 0 übernommen, nichts geht verloren', () => {
+  const altVerlauf = {
+    einzeldosen: [{ substanz: 'kokain', menge: 1.5, zeitpunkt: 6 }],
+    muster: [
+      { substanz: 'kokain', menge: 1, intervall: 24, dauer: 7, start: 12 },
+      { substanz: 'amphetamin', menge: 0.5, intervall: 48, dauer: 14, start: 0 }
+    ],
+    horizont: 480
+  };
+  const alt = JSON.stringify({ version: 1, verlauf: altVerlauf });
+  const backend = fakeBackend({ [SCHLUESSEL]: alt });
+  const res = lade(backend);
+  assert.equal(res.ok, true);
+  assert.equal(res.vorhanden, true);
+  assert.equal(res.version, 2);
+  assert.deepEqual(res.verlauf, {
+    einzeldosen: altVerlauf.einzeldosen,
+    muster: [
+      { substanz: 'kokain', menge: 1, intervall: 24, dauer: 7 },
+      { substanz: 'amphetamin', menge: 0.5, intervall: 48, dauer: 14 }
+    ],
+    horizont: 480
+  });
+  for (const m of res.verlauf.muster) {
+    assert.equal('start' in m, false, 'Muster beginnt bei Simulationsbeginn (start = 0)');
+  }
+  assert.equal(backend.getItem(SCHLUESSEL), alt, 'alter Speicherstand bleibt bis zum nächsten Speichern unangetastet');
 });

@@ -66,11 +66,11 @@ Neu gegenüber dem Prototyp: die Warnschwellen wandern aus der UI in das Profil 
 
 ```
 Verlauf = { einzeldosen: [{substanz, menge, zeitpunkt h ab Start}],
-            muster:      [{substanz, menge, intervall h, dauer d, start h}],
+            muster:      [{substanz, menge, intervall h, dauer d}],   // beginnt bei Simulationsbeginn (0 h)
             horizont h }   // Standard 14 Tage über das letzte Ereignis
 ```
 
-Zeitpunkte sind relativ zum Simulationsbeginn (UI: Tage + Stunden). Muster löst der Kern beim Simulieren zu Einnahmen auf (Glossar; FR-005). Eine Konsumpause braucht keine eigene Eingabeart: sie entsteht aus den Zeitabständen der Einträge plus Beobachtungshorizont (FR-010). Die Substanzklasse legt die erste Einnahme fest; Einträge der anderen Klasse lehnt der Kern als Fehlergebnis ab (FR-002), die Schale zeigt den deutschen Grund.
+Zeitpunkte sind relativ zum Simulationsbeginn (UI bei Einzeldosen: Tage + Stunden). Muster beginnen bei Simulationsbeginn (UI ohne Startfelder; FR-005) und werden vom Kern beim Simulieren zu Einnahmen aufgelöst. Die Intervall-Eingabe ist in Stunden oder Tagen wählbar; gespeichert und gerechnet wird stets in Stunden. Eine Konsumpause braucht keine eigene Eingabeart: sie entsteht aus den Zeitabständen der Einträge plus Beobachtungshorizont (FR-010). Die Substanzklasse legt die erste Einnahme fest; Einträge der anderen Klasse lehnt der Kern als Fehlergebnis ab (FR-002), die Schale zeigt den deutschen Grund.
 
 ### Kennzahlen und Warnungen (ADR-005)
 
@@ -78,14 +78,14 @@ Eskalations-Warnung: Eskalationsmaß ≥ `warnSchwellen.eskalation` (Standard 1,
 
 ### Kurve
 
-SVG aus eigener Hand (ADR-002): Wirkspiegel durchgezogen, Toleranzlevel je genommener Substanz gestrichelt; Achsen in Tagen und ×-Faktoren; Legende als Text. Für die Anzeige werden Serien auf höchstens ~1.500 Punkte dezimiert (ADR-004), damit NFR-001 (8 Wochen, 200 Einnahmen, < 1 s inkl. Anzeige) hält.
+SVG aus eigener Hand (ADR-002): Wirkspiegel durchgezogen, Toleranzlevel je genommener Substanz gestrichelt; X-Achse in Tagen, getrennte Y-Achsen in ×-Faktoren (links Wirkspiegel, rechts Toleranzlevel); Legende als Text. Für die Anzeige werden Serien auf höchstens ~1.500 Punkte dezimiert (ADR-004), damit NFR-001 (8 Wochen, 200 Einnahmen, < 1 s inkl. Anzeige) hält.
 
 ### Speicherung (ADR-006)
 
 Ein localStorage-Schlüssel, versioniert:
 
 ```
-{ "version": 1,
+{ "version": 2,
   "verlauf": { einzeldosen: [...], muster: [...], horizont: 336 } }
 ```
 

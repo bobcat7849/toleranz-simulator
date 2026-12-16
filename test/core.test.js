@@ -337,9 +337,8 @@ test('T2.13 Eingabevalidierung: ungültige Werte ergeben Fehlergebnis ohne Excep
     [{ einzeldosen: [{ substanz: 'fixtureA', menge: -1, zeitpunkt: 0 }] }, 'menge'],
     [{ einzeldosen: [{ substanz: 'fixtureA', menge: 1, zeitpunkt: -1 }] }, 'zeitpunkt'],
     [{ einzeldosen: [{ substanz: 'gibtsnicht', menge: 1, zeitpunkt: 0 }] }, 'unbekannteSubstanz'],
-    [{ muster: [{ substanz: 'fixtureA', menge: 1, intervall: 0, dauer: 1, start: 0 }] }, 'intervall'],
-    [{ muster: [{ substanz: 'fixtureA', menge: 1, intervall: 24, dauer: 0, start: 0 }] }, 'dauer'],
-    [{ muster: [{ substanz: 'fixtureA', menge: 1, intervall: 24, dauer: 1, start: -1 }] }, 'start'],
+    [{ muster: [{ substanz: 'fixtureA', menge: 1, intervall: 0, dauer: 1 }] }, 'intervall'],
+    [{ muster: [{ substanz: 'fixtureA', menge: 1, intervall: 24, dauer: 0 }] }, 'dauer'],
     [{ einzeldosen: [{ substanz: 'fixtureA', menge: 1, zeitpunkt: 0 }], horizont: -5 }, 'horizont']
   ];
   for (const [verlauf, art] of faelle) {
@@ -351,16 +350,15 @@ test('T2.13 Eingabevalidierung: ungültige Werte ergeben Fehlergebnis ohne Excep
   }
 });
 
-test('T5.6 Edge: Muster mit Start hinter Horizont oder Intervall > Dauer erzeugt keine Einnahmen', () => {
-  const hinter = simuliere(profileAB(), {
+test('T5.6 Edge: Muster ignoriert altes start-Feld und beginnt bei 0; Intervall > Dauer erzeugt eine Einnahme', () => {
+  const ohneStart = simuliere(profileAB(), {
     einzeldosen: [],
     muster: [{ substanz: 'fixtureA', menge: 1, intervall: 24, dauer: 5, start: 500 }],
     horizont: 100
   });
-  assert.equal(hinter.ok, true);
-  assert.equal(hinter.einnahmen.length, 0);
-  assert.ok(hinter.kurve.every((pt) => pt.wirkung === 0));
-  assert.deepEqual(hinter.warnungen, []);
+  assert.equal(ohneStart.ok, true);
+  assert.equal(ohneStart.einnahmen.length, 5);
+  assert.deepEqual(ohneStart.einnahmen.map((e) => e.t), [0, 24, 48, 72, 96]);
 
   const lang = simuliere(profileAB(), {
     einzeldosen: [],

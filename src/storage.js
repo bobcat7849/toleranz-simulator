@@ -2,7 +2,8 @@
 // Das Storage-Backend wird injiziert und ist in Node mit einem Fake testbar.
 
 export const SCHLUESSEL = 'toleranz-simulator.verlauf';
-export const VERSION = 1;
+export const VERSION = 2;
+const ALT_VERSION = 1;
 const STANDARD_HORIZONT = 14 * 24;
 
 export function leererVerlauf() {
@@ -22,8 +23,7 @@ function normalisiereMuster(m) {
     substanz: m.substanz,
     menge: m.menge,
     intervall: m.intervall,
-    dauer: m.dauer,
-    start: Number.isFinite(m.start) ? m.start : 0
+    dauer: m.dauer
   };
 }
 
@@ -45,8 +45,7 @@ function gueltigeEinzeldose(d) {
 function gueltigesMuster(m) {
   return m && typeof m === 'object' && !Array.isArray(m) &&
     typeof m.substanz === 'string' &&
-    Number.isFinite(m.menge) && Number.isFinite(m.intervall) && Number.isFinite(m.dauer) &&
-    (m.start === undefined || Number.isFinite(m.start));
+    Number.isFinite(m.menge) && Number.isFinite(m.intervall) && Number.isFinite(m.dauer);
 }
 
 function gueltigerVerlauf(v) {
@@ -90,7 +89,7 @@ export function lade(backend) {
       verlauf: leererVerlauf()
     };
   }
-  if (parsed.version !== VERSION) {
+  if (parsed.version !== VERSION && parsed.version !== ALT_VERSION) {
     return {
       ok: false,
       vorhanden: true,
@@ -112,7 +111,7 @@ export function lade(backend) {
   return {
     ok: true,
     vorhanden: true,
-    version: parsed.version,
+    version: VERSION,
     verlauf: normalisiereVerlauf(parsed.verlauf)
   };
 }
