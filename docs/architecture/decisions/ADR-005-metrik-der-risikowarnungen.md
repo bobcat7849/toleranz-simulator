@@ -6,7 +6,7 @@
 
 ## Context
 
-FR-012 nennt die „äquivalente Dosis" als Trigger der Eskalations-Warnung. Wörtlich genommen wäre die Warnung Dauer-An: Mit Kokains akuter Aufbau (2,0) und Gewicht (0,4) läge der volle Toleranzfaktor schon nach einer einzigen Dosis bei 1,8 und damit dauerhaft über der Schwelle 1,5 — die Warnung würde nichts mehr anzeigen. C-005 trennt ausdrücklich akute (in Session) und chronische (Tage–Wochen) Kinetik; „der Weg in die Dosis-Eskalation" ist ein chronischer Prozess. Der mit dem User abgenommene Prototyp nutzt daher den chronischen Toleranzfaktor und löste die Eskalations-Warnung erst nach etwa 10 Tagen täglichem Konsum aus. Für die Pause-Warnung benennt das Glossar den Vergleichszustand: „stärker wirkt als im gewohnten Zustand".
+FR-012 nennt die „äquivalente Dosis" als Trigger der Eskalations-Warnung. Wörtlich genommen wäre die Warnung Dauer-An: Mit Kokains akuter Aufbau (2,0) und Gewicht (0,4) läge der volle Toleranzfaktor schon nach einer einzigen Dosis bei 1,8 und damit dauerhaft über der Schwelle 1,5 — die Warnung würde nichts mehr anzeigen. C-005 trennt ausdrücklich akute (in Session) und chronische (Tage–Wochen) Kinetik; „der Weg in die Dosis-Eskalation" ist ein chronischer Prozess. Der mit dem User abgenommene Prototyp nutzt daher den chronischen Toleranzfaktor und löste die Eskalations-Warnung erst nach etwa 7 bis 8 Tagen täglichem Konsum aus (nachgerechnet: mit den Kokain-Parametern überschreitet das chronische Level die Schwelle 1,5 nach der 8. täglichen Dosis). Für die Pause-Warnung benennt das Glossar den Vergleichszustand: „stärker wirkt als im gewohnten Zustand".
 
 ## Decision
 
