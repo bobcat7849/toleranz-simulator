@@ -1,0 +1,74 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Toleranz-Simulator</title>
+  <link rel="stylesheet" href="./styles.css">
+</head>
+<body>
+  <header>
+    <h1>Toleranz-Simulator</h1>
+    <p class="unterzeile">Kokain, Amphetamin und LSD — Wirkung und Toleranz in relativen Mengen.</p>
+    <p class="disclaimer" role="note">
+      <strong>Hinweis:</strong> Keine mg-Angaben und keine Dosierungs- oder Konsumanleitung.
+      Alle Mengen sind Vielfache der gewohnten Dosis (1,0 = gewohnte Dosis).
+    </p>
+  </header>
+
+  <main>
+    <section aria-labelledby="eingabe-titel">
+      <h2 id="eingabe-titel">Einnahme erfassen</h2>
+      <p class="erklaerung">
+        Zeitpunkte sind relativ zum Simulationsbeginn (Tag und Stunde). Die relative Menge ist ein
+        Vielfaches der gewohnten Dosis: 1,0 entspricht der gewohnten Dosis.
+      </p>
+      <form id="einzeldose-form" novalidate>
+        <div class="feldreihe">
+          <label>
+            Substanz
+            <select id="eingabe-substanz" name="substanz"></select>
+          </label>
+          <label>
+            Relative Menge (Faktor)
+            <input id="eingabe-menge" name="menge" type="number" inputmode="decimal" min="0.01" step="0.1" value="1.0" required>
+          </label>
+          <label>
+            Tag
+            <input id="eingabe-tag" name="tag" type="number" inputmode="numeric" min="0" step="1" value="0" required>
+          </label>
+          <label>
+            Stunde
+            <input id="eingabe-stunde" name="stunde" type="number" inputmode="decimal" min="0" max="23" step="0.5" value="0" required>
+          </label>
+        </div>
+        <button type="submit">Einnahme hinzufügen</button>
+      </form>
+      <p id="meldung" class="meldung" role="status" aria-live="polite"></p>
+
+      <div class="feldreihe horizont">
+        <label>
+          Beobachtungshorizont (Tage nach letztem Ereignis)
+          <input id="eingabe-horizont" name="horizont" type="number" inputmode="decimal" min="0" step="1" value="14">
+        </label>
+      </div>
+    </section>
+
+    <section aria-labelledby="kennzahlen-titel">
+      <h2 id="kennzahlen-titel">Kennzahlen am Horizont-Ende</h2>
+      <div id="kennzahlen"></div>
+    </section>
+
+    <section aria-labelledby="verlauf-titel">
+      <h2 id="verlauf-titel">Verlauf</h2>
+      <div id="verlauf"></div>
+    </section>
+  </main>
+
+  <footer>
+    <p>Alle Daten bleiben in diesem Browser. Der Simulator dient der Aufklärung, nicht der Anleitung.</p>
+  </footer>
+
+  <script type="module" src="./src/app.js"></script>
+</body>
+</html>
