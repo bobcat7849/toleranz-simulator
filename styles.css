@@ -155,6 +155,17 @@ select:focus-visible {
   font-weight: 600;
 }
 
+.kurve-box {
+  width: 100%;
+  min-width: 0;
+}
+
+.kurven-svg {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+
 .kennzahlen-allgemein {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));

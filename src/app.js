@@ -2,6 +2,7 @@
 // Simulation, Daten und Formatierung der Modellwerte liegen in den reinen Modulen.
 import { simuliere } from './core.js';
 import { PROFILE, KLASSEN_NAMEN } from './profiles.js';
+import { erzeugeKurvenSvg } from './chart.js';
 
 const zustand = {
   verlauf: {
@@ -20,6 +21,7 @@ const el = {
   horizont: document.getElementById('eingabe-horizont'),
   meldung: document.getElementById('meldung'),
   kennzahlen: document.getElementById('kennzahlen'),
+  kurve: document.getElementById('kurve'),
   verlauf: document.getElementById('verlauf')
 };
 
@@ -149,6 +151,24 @@ function zeigeKennzahlen(res) {
   }
 }
 
+function zeigeKurve(res) {
+  el.kurve.textContent = '';
+  if (!res.ok) return;
+  const substanzen = Object.entries(res.kennzahlen.substanzen)
+    .filter(([, k]) => k.zeitSeitLetzterEinnahme !== null)
+    .map(([id]) => id);
+  const namen = {};
+  for (const [id, p] of Object.entries(PROFILE)) namen[id] = p.name || id;
+  const svg = erzeugeKurvenSvg({
+    kurve: res.kurve,
+    substanzen,
+    namen,
+    breite: 640,
+    hoehe: 300
+  });
+  el.kurve.innerHTML = svg;
+}
+
 function zeigeVerlauf() {
   el.verlauf.textContent = '';
   const eintraege = zustand.verlauf.einzeldosen;
@@ -188,6 +208,7 @@ function zeigeVerlauf() {
 function rendere() {
   const res = simuliere(PROFILE, verlaufFuerKern());
   zeigeKennzahlen(res);
+  zeigeKurve(res);
   zeigeVerlauf();
 }
 
