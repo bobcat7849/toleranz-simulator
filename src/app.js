@@ -20,6 +20,14 @@ const el = {
   stunde: document.getElementById('eingabe-stunde'),
   horizont: document.getElementById('eingabe-horizont'),
   meldung: document.getElementById('meldung'),
+  musterForm: document.getElementById('muster-form'),
+  musterSubstanz: document.getElementById('muster-substanz'),
+  musterMenge: document.getElementById('muster-menge'),
+  musterIntervall: document.getElementById('muster-intervall'),
+  musterDauer: document.getElementById('muster-dauer'),
+  musterStartTag: document.getElementById('muster-start-tag'),
+  musterStartStunde: document.getElementById('muster-start-stunde'),
+  musterMeldung: document.getElementById('muster-meldung'),
   kennzahlen: document.getElementById('kennzahlen'),
   kurve: document.getElementById('kurve'),
   verlauf: document.getElementById('verlauf')
@@ -36,25 +44,36 @@ function zeitText(t) {
   return rest === 0 ? tage + ' d' : tage + ' d ' + rest + ' h';
 }
 
-function letztesEreignis() {
+function letzteMusterZeit(m) {
+  const start = Number.isFinite(m.start) ? m.start : 0;
+  const dauerStunden = m.dauer * 24;
+  if (!(m.intervall > 0) || !(dauerStunden > 0)) return start;
+  const kMax = Math.max(0, Math.ceil((dauerStunden - 1e-9) / m.intervall) - 1);
+  return start + kMax * m.intervall;
+}
+
+function letztesEreignis(verlauf = zustand.verlauf) {
   let letzte = 0;
-  for (const d of zustand.verlauf.einzeldosen) {
+  for (const d of verlauf.einzeldosen) {
     if (d.zeitpunkt > letzte) letzte = d.zeitpunkt;
+  }
+  for (const m of verlauf.muster) {
+    const ende = letzteMusterZeit(m);
+    if (ende > letzte) letzte = ende;
   }
   return letzte;
 }
 
-function effektiverHorizont() {
-  return letztesEreignis() + zustand.horizontTage * 24;
+function effektiverHorizont(verlauf = zustand.verlauf) {
+  return letztesEreignis(verlauf) + zustand.horizontTage * 24;
 }
 
-function setzeMeldung(text, istFehler = false) {
-  el.meldung.textContent = text;
-  el.meldung.classList.toggle('fehler', istFehler);
+function setzeMeldung(text, istFehler = false, ziel = el.meldung) {
+  ziel.textContent = text;
+  ziel.classList.toggle('fehler', istFehler);
 }
 
-function fuellSubstanzAuswahl() {
-  const auswahl = el.substanz;
+function fuelleAuswahl(auswahl) {
   auswahl.textContent = '';
   for (const [id, p] of Object.entries(PROFILE)) {
     const option = document.createElement('option');
@@ -62,6 +81,11 @@ function fuellSubstanzAuswahl() {
     option.textContent = p.name || id;
     auswahl.appendChild(option);
   }
+}
+
+function fuellSubstanzAuswahl() {
+  fuelleAuswahl(el.substanz);
+  fuelleAuswahl(el.musterSubstanz);
 }
 
 function verlaufFuerKern() {
@@ -171,38 +195,74 @@ function zeigeKurve(res) {
 
 function zeigeVerlauf() {
   el.verlauf.textContent = '';
-  const eintraege = zustand.verlauf.einzeldosen;
-  if (eintraege.length === 0) {
+  const dosen = zustand.verlauf.einzeldosen;
+  const muster = zustand.verlauf.muster;
+  if (dosen.length === 0 && muster.length === 0) {
     const p = document.createElement('p');
     p.className = 'leer';
-    p.textContent = 'Noch keine Einnahmen im Verlauf.';
+    p.textContent = 'Noch keine Einträge im Verlauf.';
     el.verlauf.appendChild(p);
     return;
   }
-  const liste = document.createElement('ul');
-  liste.className = 'verlauf-liste';
-  eintraege
-    .map((d, index) => ({ ...d, index }))
-    .sort((a, b) => a.zeitpunkt - b.zeitpunkt || a.index - b.index)
-    .forEach((d) => {
+
+  if (dosen.length > 0) {
+    const titel = document.createElement('h3');
+    titel.textContent = 'Einzeldosen';
+    el.verlauf.appendChild(titel);
+    const liste = document.createElement('ul');
+    liste.className = 'verlauf-liste';
+    dosen
+      .map((d, index) => ({ ...d, index }))
+      .sort((a, b) => a.zeitpunkt - b.zeitpunkt || a.index - b.index)
+      .forEach((d) => {
+        const li = document.createElement('li');
+        const text = document.createElement('span');
+        const name = (PROFILE[d.substanz] && PROFILE[d.substanz].name) || d.substanz;
+        text.textContent = 'Tag ' + Math.floor(d.zeitpunkt / 24) + ', Stunde ' +
+          zahl(d.zeitpunkt % 24, 1) + ' — ' + name + ', Faktor ' + zahl(d.menge, 2);
+        const entfernen = document.createElement('button');
+        entfernen.type = 'button';
+        entfernen.textContent = 'Entfernen';
+        entfernen.setAttribute('aria-label', 'Einzeldose entfernen: ' + text.textContent);
+        entfernen.addEventListener('click', () => {
+          zustand.verlauf.einzeldosen.splice(d.index, 1);
+          setzeMeldung('Einzeldose entfernt.');
+          zeigeAlles();
+        });
+        li.append(text, entfernen);
+        liste.appendChild(li);
+      });
+    el.verlauf.appendChild(liste);
+  }
+
+  if (muster.length > 0) {
+    const titel = document.createElement('h3');
+    titel.textContent = 'Wiederholungsmuster';
+    el.verlauf.appendChild(titel);
+    const liste = document.createElement('ul');
+    liste.className = 'verlauf-liste';
+    muster.forEach((m, index) => {
       const li = document.createElement('li');
       const text = document.createElement('span');
-      const name = (PROFILE[d.substanz] && PROFILE[d.substanz].name) || d.substanz;
-      text.textContent = 'Tag ' + Math.floor(d.zeitpunkt / 24) + ', Stunde ' +
-        zahl(d.zeitpunkt % 24, 1) + ' — ' + name + ', Faktor ' + zahl(d.menge, 2);
+      const name = (PROFILE[m.substanz] && PROFILE[m.substanz].name) || m.substanz;
+      const start = Number.isFinite(m.start) ? m.start : 0;
+      text.textContent = name + ', Faktor ' + zahl(m.menge, 2) +
+        ', alle ' + zahl(m.intervall, 2) + ' h, Dauer ' + zahl(m.dauer, 2) + ' Tage, ' +
+        'Start Tag ' + Math.floor(start / 24) + ', Stunde ' + zahl(start % 24, 1);
       const entfernen = document.createElement('button');
       entfernen.type = 'button';
       entfernen.textContent = 'Entfernen';
-      entfernen.setAttribute('aria-label', 'Einnahme entfernen: ' + text.textContent);
+      entfernen.setAttribute('aria-label', 'Muster entfernen: ' + text.textContent);
       entfernen.addEventListener('click', () => {
-        zustand.verlauf.einzeldosen.splice(d.index, 1);
-        setzeMeldung('Einnahme entfernt.');
+        zustand.verlauf.muster.splice(index, 1);
+        setzeMeldung('Muster entfernt.', false, el.musterMeldung);
         zeigeAlles();
       });
       li.append(text, entfernen);
       liste.appendChild(li);
     });
-  el.verlauf.appendChild(liste);
+    el.verlauf.appendChild(liste);
+  }
 }
 
 function rendere() {
@@ -245,9 +305,9 @@ function fuegeEinzeldoseHinzu(ereignis) {
       ...zustand.verlauf.einzeldosen,
       { substanz, menge, zeitpunkt: tag * 24 + stunde }
     ],
-    muster: zustand.verlauf.muster,
-    horizont: effektiverHorizont()
+    muster: zustand.verlauf.muster
   };
+  kandidat.horizont = effektiverHorizont(kandidat);
   const pruefung = simuliere(PROFILE, kandidat);
   if (!pruefung.ok) {
     setzeMeldung(pruefung.grund, true);
@@ -255,6 +315,48 @@ function fuegeEinzeldoseHinzu(ereignis) {
   }
   zustand.verlauf.einzeldosen.push({ substanz, menge, zeitpunkt: tag * 24 + stunde });
   setzeMeldung('Einnahme hinzugefügt.');
+  rendere();
+}
+
+function fuegeMusterHinzu(ereignis) {
+  ereignis.preventDefault();
+  const substanz = el.musterSubstanz.value;
+  const menge = Number(el.musterMenge.value);
+  const intervall = Number(el.musterIntervall.value);
+  const dauer = Number(el.musterDauer.value);
+  const startTag = Number(el.musterStartTag.value);
+  const startStunde = Number(el.musterStartStunde.value);
+
+  if (!Number.isFinite(startTag) || startTag < 0 || !Number.isFinite(startStunde) || startStunde < 0) {
+    setzeMeldung('Start-Tag und Start-Stunde müssen Zahlen ab 0 sein.', true, el.musterMeldung);
+    return;
+  }
+  if (!Number.isFinite(menge) || menge <= 0) {
+    setzeMeldung('Die relative Menge muss eine Zahl größer als 0 sein.', true, el.musterMeldung);
+    return;
+  }
+  if (!Number.isFinite(intervall) || intervall <= 0) {
+    setzeMeldung('Das Intervall muss eine Zahl größer als 0 Stunden sein.', true, el.musterMeldung);
+    return;
+  }
+  if (!Number.isFinite(dauer) || dauer <= 0) {
+    setzeMeldung('Die Dauer muss eine Zahl größer als 0 Tage sein.', true, el.musterMeldung);
+    return;
+  }
+
+  const neuesMuster = { substanz, menge, intervall, dauer, start: startTag * 24 + startStunde };
+  const kandidat = {
+    einzeldosen: zustand.verlauf.einzeldosen,
+    muster: [...zustand.verlauf.muster, neuesMuster]
+  };
+  kandidat.horizont = effektiverHorizont(kandidat);
+  const pruefung = simuliere(PROFILE, kandidat);
+  if (!pruefung.ok) {
+    setzeMeldung(pruefung.grund, true, el.musterMeldung);
+    return;
+  }
+  zustand.verlauf.muster.push(neuesMuster);
+  setzeMeldung('Muster hinzugefügt.', false, el.musterMeldung);
   rendere();
 }
 
@@ -271,5 +373,6 @@ function fuegeHorizontHinzu() {
 
 fuellSubstanzAuswahl();
 el.form.addEventListener('submit', fuegeEinzeldoseHinzu);
+el.musterForm.addEventListener('submit', fuegeMusterHinzu);
 el.horizont.addEventListener('input', fuegeHorizontHinzu);
 zeigeAlles();

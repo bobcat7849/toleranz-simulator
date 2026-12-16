@@ -46,6 +46,42 @@
       </form>
       <p id="meldung" class="meldung" role="status" aria-live="polite"></p>
 
+      <h3 class="teil-titel">Wiederholungsmuster erfassen</h3>
+      <p class="erklaerung">
+        Regelmäßiger Konsum als Muster: Intervall in Stunden, Dauer in Tagen, optionaler Start.
+        Muster werden beim Simulieren zu Einnahmen aufgelöst.
+      </p>
+      <form id="muster-form" novalidate>
+        <div class="feldreihe">
+          <label>
+            Substanz
+            <select id="muster-substanz" name="substanz"></select>
+          </label>
+          <label>
+            Relative Menge (Faktor)
+            <input id="muster-menge" name="menge" type="number" inputmode="decimal" min="0.01" step="0.1" value="1.0" required>
+          </label>
+          <label>
+            Intervall (Stunden)
+            <input id="muster-intervall" name="intervall" type="number" inputmode="decimal" min="0.25" step="0.5" value="24" required>
+          </label>
+          <label>
+            Dauer (Tage)
+            <input id="muster-dauer" name="dauer" type="number" inputmode="decimal" min="0.25" step="1" value="7" required>
+          </label>
+          <label>
+            Start Tag
+            <input id="muster-start-tag" name="start-tag" type="number" inputmode="numeric" min="0" step="1" value="0">
+          </label>
+          <label>
+            Start Stunde
+            <input id="muster-start-stunde" name="start-stunde" type="number" inputmode="decimal" min="0" max="23" step="0.5" value="0">
+          </label>
+        </div>
+        <button type="submit">Muster hinzufügen</button>
+      </form>
+      <p id="muster-meldung" class="meldung" role="status" aria-live="polite"></p>
+
       <div class="feldreihe horizont">
         <label>
           Beobachtungshorizont (Tage nach letztem Ereignis)
