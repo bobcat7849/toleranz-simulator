@@ -395,10 +395,8 @@ function zeigeVerlauf() {
       const li = document.createElement('li');
       const text = document.createElement('span');
       const name = (PROFILE[m.substanz] && PROFILE[m.substanz].name) || m.substanz;
-      const inTagen = m.einheit === 'd';
-      const intervallText = inTagen ? zahl(m.intervall / 24, 2) + ' Tage' : zahl(m.intervall, 2) + ' h';
       text.textContent = name + ', Faktor ' + zahl(m.menge, 2) +
-        ', alle ' + intervallText + ', Dauer ' + zahl(m.dauer, 2) + ' Tage';
+        ', alle ' + zahl(m.intervall, 2) + ' h, Dauer ' + zahl(m.dauer, 2) + ' Tage';
       const entfernen = document.createElement('button');
       entfernen.type = 'button';
       entfernen.textContent = 'Entfernen';
@@ -493,7 +491,7 @@ function fuegeMusterHinzu(ereignis) {
   }
 
   const intervall = einheit === 'd' ? intervallEingabe * 24 : intervallEingabe;
-  const neuesMuster = { substanz, menge, intervall, dauer, einheit };
+  const neuesMuster = { substanz, menge, intervall, dauer };
   const kandidat = {
     einzeldosen: zustand.verlauf.einzeldosen,
     muster: [...zustand.verlauf.muster, neuesMuster]
@@ -544,6 +542,9 @@ fuellSubstanzAuswahl();
 ladeGespeichertenStand();
 el.form.addEventListener('submit', fuegeEinzeldoseHinzu);
 el.musterForm.addEventListener('submit', fuegeMusterHinzu);
+el.musterIntervallEinheit.addEventListener('change', () => {
+  el.musterIntervall.value = el.musterIntervallEinheit.value === 'd' ? '1' : '24';
+});
 el.horizont.addEventListener('input', fuegeHorizontHinzu);
 el.profilSubstanz.addEventListener('change', zeigeProfil);
 el.loeschen.addEventListener('click', loescheAlleDaten);

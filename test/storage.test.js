@@ -98,6 +98,7 @@ test('T8.4 Nur relatives Schema: Persistierter String enthält nur erlaubte Feld
   verlauf.einzeldosen[0].notiz = 'x';
   verlauf.muster[0].extra = 'y';
   verlauf.muster[0].quelle = 'z';
+  verlauf.muster.push({ substanz: 'kokain', menge: 1, intervall: 24, dauer: 7, einheit: 'd' });
 
   const json = speichere(backend, verlauf);
   const roh = JSON.parse(json);
@@ -110,6 +111,7 @@ test('T8.4 Nur relatives Schema: Persistierter String enthält nur erlaubte Feld
   }
   for (const m of roh.verlauf.muster) {
     assert.deepEqual(Object.keys(m).sort(), ['dauer', 'intervall', 'menge', 'substanz']);
+    assert.equal('einheit' in m, false);
   }
   assert.equal('notiz' in roh.verlauf, false);
   assert.equal('mg' in roh.verlauf.einzeldosen[0], false);

@@ -141,11 +141,32 @@ test('T4.10 Getrennte Y-Achsen: Wirkspiegel links, Toleranzlevel rechts mit eige
     namen: { kokain: 'Kokain' }
   });
   pruefeWohlgeformt(svg);
-  const links = [...svg.matchAll(/class="achse-links" x="[^"]*" y="[^"]*" text-anchor="end" font-size="11" fill="#a11d17">([^<]+)</g)].map((m) => m[1]);
-  const rechts = [...svg.matchAll(/class="achse-rechts" x="[^"]*" y="[^"]*" text-anchor="start" font-size="11" fill="#4d5563">([^<]+)</g)].map((m) => m[1]);
+  const ticks = (klasse) => [...svg.matchAll(new RegExp(`class="${klasse}"[^>]*\\by="([^"]+)"[^>]*>([^<]+)</text>`, 'g'))]
+    .map((m) => ({ y: Number(m[1]) - 4, wert: Number(m[2].replace('×', '').replace(',', '.')) }));
+  const links = ticks('achse-links');
+  const rechts = ticks('achse-rechts');
   assert.ok(links.length > 0 && rechts.length > 0);
-  assert.ok(!links.includes('15,0×'), 'linke Achse bleibt auf Wirkspiegel-Skala');
-  assert.ok(rechts.includes('15,0×'), 'rechte Achse zeigt Toleranzlevel-Skala');
+  assert.ok(!links.some((t) => t.wert === 15), 'linke Achse bleibt auf Wirkspiegel-Skala');
+  assert.ok(rechts.some((t) => t.wert === 15), 'rechte Achse zeigt Toleranzlevel-Skala');
+
+  const yAufSkala = (achse, wert) => {
+    const unten = achse.reduce((a, b) => (b.wert < a.wert ? b : a));
+    const oben = achse.reduce((a, b) => (b.wert > a.wert ? b : a));
+    return unten.y + (oben.y - unten.y) * ((wert - unten.wert) / (oben.wert - unten.wert));
+  };
+  const serien = punkteJePolyline(svg);
+  const wirkung = serien.find((s) => s.tag.includes('serie-wirkung'));
+  const toleranz = serien.find((s) => s.tag.includes('data-serie="toleranz-kokain"'));
+  assert.ok(wirkung && toleranz);
+  const wirkungPunkte = wirkung.punkte.map((p) => p.split(',').map(Number));
+  const toleranzPunkte = toleranz.punkte.map((p) => p.split(',').map(Number));
+  assert.equal(wirkungPunkte.length, 2);
+  assert.equal(toleranzPunkte.length, 2);
+  assert.ok(Math.abs(wirkungPunkte[0][1] - yAufSkala(links, 1)) <= 0.2, 'Wirkspiegel 1,0 auf linker Skala');
+  assert.ok(Math.abs(wirkungPunkte[1][1] - yAufSkala(links, 0.5)) <= 0.2, 'Wirkspiegel 0,5 auf linker Skala');
+  assert.ok(Math.abs(toleranzPunkte[0][1] - yAufSkala(rechts, 10)) <= 0.2, 'Toleranzlevel 10 auf rechter Skala');
+  assert.ok(Math.abs(toleranzPunkte[1][1] - yAufSkala(rechts, 6)) <= 0.2, 'Toleranzlevel 6 auf rechter Skala');
+  assert.ok(Math.abs(wirkungPunkte[1][1] - toleranzPunkte[1][1]) > 1, 'Serien liegen auf verschiedenen Skalen');
 });
 
 test('T4.7 Strichlierung: Wirkspiegel durchgezogen, Toleranz gestrichelt, nicht nur Farbe', () => {
