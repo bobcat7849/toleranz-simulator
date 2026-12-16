@@ -258,7 +258,7 @@ test('T2.8 Partielle Cross-Toleranz: f ∈ (0,1) dämpft B, f = 0 nicht', () => 
 
 test('T2.9 Äquivalente Dosis: naiv 1,0, danach == Toleranzlevel > 1', () => {
   const leer = simuliere(profileAB(), { einzeldosen: [], muster: [], horizont: 24 });
-  assert.equal(leer.kennzahlen.substanzen.fixtureA.aequequivalenteDosis, 1);
+  assert.equal(leer.kennzahlen.substanzen.fixtureA.aequivalenteDosis, 1);
   assert.equal(leer.kennzahlen.substanzen.fixtureA.toleranzlevel, 1);
 
   const aufgebaut = simuliere(profileAB(), {
@@ -268,7 +268,7 @@ test('T2.9 Äquivalente Dosis: naiv 1,0, danach == Toleranzlevel > 1', () => {
   });
   const k = aufgebaut.kennzahlen.substanzen.fixtureA;
   assert.ok(k.toleranzlevel > 1);
-  assert.equal(k.aequequivalenteDosis, k.toleranzlevel);
+  assert.equal(k.aequivalenteDosis, k.toleranzlevel);
 });
 
 test('T2.10 Leerer Verlauf und Dose mit langer Pause', () => {

@@ -274,7 +274,7 @@ function zeigeKennzahlen(res) {
     liste.className = 'kennzahlen-liste';
     const zeilen = [
       ['Toleranzlevel', faktor(k.toleranzlevel)],
-      ['Äquivalente Dosis', faktor(k.aequequivalenteDosis)],
+      ['Äquivalente Dosis', faktor(k.aequivalenteDosis)],
       ['Eskalationsmaß (chronisch)', faktor(k.eskalationsmass)],
       ['Warnfaktor', faktor(k.warnfaktor)],
       ['Zeit seit letzter Einnahme', zeitText(k.zeitSeitLetzterEinnahme)]

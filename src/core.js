@@ -204,7 +204,7 @@ export function simuliere(profile, verlaufEingabe) {
       name: p.name || name,
       klasse: p.klasse,
       toleranzlevel: level,
-      aequequivalenteDosis: level,
+      aequivalenteDosis: level,
       eskalationsmass,
       warnfaktor,
       zeitSeitLetzterEinnahme
